@@ -139,24 +139,36 @@ func kupoBaseURL(endpoint string) (string, error) {
 	return strings.TrimRight(parsed.String(), "/"), nil
 }
 
-// ogmigoClient adapts the ogmigo client to OgmiosClient. Every ogmigo call
+// OgmigoClient adapts the ogmigo client to OgmiosClient. Every ogmigo call
 // Apollo makes goes through this type, so moving to a new major version of
 // ogmigo is a change to this file alone.
-type ogmigoClient struct {
+type OgmigoClient struct {
 	client *ogmigo.Client
 }
 
-var _ OgmiosClient = (*ogmigoClient)(nil)
+var _ OgmiosClient = (*OgmigoClient)(nil)
 
-// newOgmigoClient builds the default OgmiosClient for an endpoint. It
-// performs no I/O; connections are dialed by the first queries that need
-// them and up to maxIdle of them are kept for reuse, or none when maxIdle is
-// negative. Zero maxIdle and idleTimeout select the package defaults.
-func newOgmigoClient(
+// NewOgmigoClient builds the default OgmiosClient for an endpoint. It performs
+// no I/O; connections are dialed by the first queries that need them and up to
+// maxIdle of them are kept for reuse, or none when maxIdle is negative. Zero
+// maxIdle and idleTimeout select the package defaults.
+func NewOgmigoClient(
 	endpoint string,
 	maxIdle int,
 	idleTimeout time.Duration,
-) (*ogmigoClient, error) {
+) (*OgmigoClient, error) {
+	return NewOgmigoClientWithOptions(endpoint, maxIdle, idleTimeout, []ogmigo.Option{})
+}
+
+// NewOgmigoClientWithOptions builds an ogmigo client wrapper, allowing to pass
+// in additional options.
+// See NewOgmigoClient for details.
+func NewOgmigoClientWithOptions(
+	endpoint string,
+	maxIdle int,
+	idleTimeout time.Duration,
+	additionalOptions []ogmigo.Option,
+) (*OgmigoClient, error) {
 	websocketURL, err := ogmiosWebsocketURL(endpoint)
 	if err != nil {
 		return nil, err
@@ -181,32 +193,35 @@ func newOgmigoClient(
 			ogmigo.WithPoolIdleTimeout(idleTimeout),
 		)
 	}
-	return &ogmigoClient{client: ogmigo.New(opts...)}, nil
+	opts = append(opts, additionalOptions...)
+	return &OgmigoClient{
+		client: ogmigo.New(opts...),
+	}, nil
 }
 
 // CloseIdleConnections closes the connections kept open for reuse.
-func (c *ogmigoClient) CloseIdleConnections() {
+func (c *OgmigoClient) CloseIdleConnections() {
 	c.client.CloseIdleConnections()
 }
 
-func (c *ogmigoClient) ProtocolParameters(
+func (c *OgmigoClient) ProtocolParameters(
 	ctx context.Context,
 ) (json.RawMessage, error) {
 	return c.client.CurrentProtocolParameters(ctx)
 }
 
-func (c *ogmigoClient) GenesisConfig(
+func (c *OgmigoClient) GenesisConfig(
 	ctx context.Context,
 	era string,
 ) (json.RawMessage, error) {
 	return c.client.GenesisConfig(ctx, era)
 }
 
-func (c *ogmigoClient) CurrentEpoch(ctx context.Context) (uint64, error) {
+func (c *OgmigoClient) CurrentEpoch(ctx context.Context) (uint64, error) {
 	return c.client.CurrentEpoch(ctx)
 }
 
-func (c *ogmigoClient) Tip(ctx context.Context) (uint64, error) {
+func (c *OgmigoClient) Tip(ctx context.Context) (uint64, error) {
 	point, err := c.client.ChainTip(ctx)
 	if err != nil {
 		return 0, err
@@ -218,7 +233,7 @@ func (c *ogmigoClient) Tip(ctx context.Context) (uint64, error) {
 	return ps.Slot, nil
 }
 
-func (c *ogmigoClient) SubmitTx(
+func (c *OgmigoClient) SubmitTx(
 	ctx context.Context,
 	txCbor []byte,
 ) (common.Blake2b256, error) {
@@ -249,7 +264,7 @@ func (c *ogmigoClient) SubmitTx(
 	return result, nil
 }
 
-func (c *ogmigoClient) EvaluateTx(
+func (c *OgmigoClient) EvaluateTx(
 	ctx context.Context,
 	txCbor []byte,
 	additionalUtxos []common.Utxo,
@@ -276,7 +291,7 @@ func (c *ogmigoClient) EvaluateTx(
 	return evaluateResponseToExUnits(resp)
 }
 
-func (c *ogmigoClient) UtxoByRef(
+func (c *OgmigoClient) UtxoByRef(
 	ctx context.Context,
 	txHash common.Blake2b256,
 	index uint32,
@@ -307,32 +322,42 @@ func (c *ogmigoClient) UtxoByRef(
 	return &result, nil
 }
 
-// kugoClient adapts the kugo client to KupoClient. As with ogmigoClient,
+// KugoClient adapts the kugo client to KupoClient. As with ogmigoClient,
 // every kugo call Apollo makes goes through this type.
-type kugoClient struct {
+type KugoClient struct {
 	client *kugo.Client
 }
 
-var _ KupoClient = (*kugoClient)(nil)
+var _ KupoClient = (*KugoClient)(nil)
 
-// newKugoClient builds the default KupoClient for an endpoint. A zero timeout
+// NewKugoClient builds the default KupoClient for an endpoint. A zero timeout
 // leaves the kugo default in place.
-func newKugoClient(
+func NewKugoClient(
 	endpoint string,
 	timeout time.Duration,
-) (*kugoClient, error) {
+) (*KugoClient, error) {
+	return NewKugoClientWithOptions(endpoint, timeout, []kugo.Option{})
+}
+
+// NewKugoClientWithOptions builds a kugo client wrapper, allowing to pass in
+// additional options.
+//
+// See NewKugoClient for details.
+func NewKugoClientWithOptions(endpoint string, timeout time.Duration, additionalOptions []kugo.Option) (*KugoClient, error) {
 	baseURL, err := kupoBaseURL(endpoint)
 	if err != nil {
 		return nil, err
 	}
+
 	options := []kugo.Option{kugo.WithEndpoint(baseURL)}
+	options = append(options, additionalOptions...)
 	if timeout > 0 {
 		options = append(options, kugo.WithTimeout(timeout))
 	}
-	return &kugoClient{client: kugo.New(options...)}, nil
+	return &KugoClient{client: kugo.New(options...)}, nil
 }
 
-func (c *kugoClient) UtxosAtAddress(
+func (c *KugoClient) UtxosAtAddress(
 	ctx context.Context,
 	address common.Address,
 ) ([]common.Utxo, error) {
@@ -356,7 +381,7 @@ func (c *kugoClient) UtxosAtAddress(
 	return utxos, nil
 }
 
-func (c *kugoClient) ScriptCbor(
+func (c *KugoClient) ScriptCbor(
 	ctx context.Context,
 	scriptHash common.Blake2b224,
 ) ([]byte, error) {

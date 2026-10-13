@@ -92,7 +92,7 @@ const (
 // is empty, or is not a URL Apollo can reach the service at, is rejected here
 // rather than failing on the first query.
 func NewOgmiosChainContext(cfg Config) (*OgmiosChainContext, error) {
-	ogmiosClient, err := newOgmigoClient(
+	ogmiosClient, err := NewOgmigoClient(
 		cfg.OgmiosEndpoint, cfg.OgmiosMaxIdleConns, cfg.OgmiosIdleTimeout,
 	)
 	if err != nil {
@@ -103,7 +103,7 @@ func NewOgmiosChainContext(cfg Config) (*OgmiosChainContext, error) {
 		networkId: cfg.NetworkId,
 	}
 	if cfg.KupoEndpoint != "" {
-		kupoClient, err := newKugoClient(cfg.KupoEndpoint, cfg.KupoTimeout)
+		kupoClient, err := NewKugoClient(cfg.KupoEndpoint, cfg.KupoTimeout)
 		if err != nil {
 			return nil, err
 		}
