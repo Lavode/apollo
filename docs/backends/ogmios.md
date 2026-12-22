@@ -28,6 +28,26 @@ Protocol and genesis parameters are cached for five minutes per context, so
 the repeated reads made while building a transaction do not each become an
 Ogmios query. Reuse one context across transactions to benefit from it.
 
+## Kupo resolves inline datum and reference scripts
+
+If running against Kupo from version `v2.10.0` onward, address UTxO queries
+(`ctx.Utxos(...)`) will have Kupo try and resolve inline datum script hashes in
+the initial response. In this case, returned outputs will have their `.Datum()`
+populated. For older versions, Apollo will fetch datums by issuing one
+additional query per UTxO. Inline datums are checked against their hashes, and
+an error is returned if this check fails.
+
+'Hash' datums (i.e. non-inline datums, where only the hash is stored on-chain)
+will not have their datum resolved - even if it is known to Kupo - so that
+outputs with such can be distinguished from those with inline datums.
+
+Similarly, such versions of Kupo will resolve reference-script hashes, with
+returned outputs having their `.RefScript()` populated. For older versions,
+unlike with inline datums, Apollo will not resolve scripts on its own. As with
+inline datums, resolved reference scripts are checked against their hashes, and
+an error is returned if this check fails, or if the script specifies an unknown
+language.
+
 ## Connection reuse
 
 Queries reuse Ogmios WebSocket connections instead of dialing one per query.

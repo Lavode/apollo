@@ -14,9 +14,9 @@ import (
 	"testing"
 
 	"github.com/SundaeSwap-finance/kugo"
-	ogmigo "github.com/SundaeSwap-finance/ogmigo/v6"
-	"github.com/SundaeSwap-finance/ogmigo/v6/ouroboros/chainsync/num"
-	"github.com/SundaeSwap-finance/ogmigo/v6/ouroboros/shared"
+	ogmigo "github.com/SundaeSwap-finance/ogmigo/v7"
+	"github.com/SundaeSwap-finance/ogmigo/v7/ouroboros/chainsync/num"
+	"github.com/SundaeSwap-finance/ogmigo/v7/ouroboros/shared"
 	"github.com/blinklabs-io/gouroboros/cbor"
 	"github.com/blinklabs-io/gouroboros/ledger/babbage"
 	"github.com/blinklabs-io/gouroboros/ledger/common"
@@ -224,7 +224,7 @@ func TestKupoScriptToScriptRefVerifiesHash(t *testing.T) {
 
 func TestMatchToUtxoRejectsScriptWithoutHash(t *testing.T) {
 	match := testMatch("", "")
-	match.Script = kugo.Script{
+	match.Script = &kugo.Script{
 		Language: kugo.ScriptLanguagePlutusV2,
 		Script:   "010203",
 	}

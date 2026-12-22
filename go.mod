@@ -5,7 +5,7 @@ go 1.26.11
 require (
 	connectrpc.com/connect v1.21.1
 	github.com/SundaeSwap-finance/kugo v1.3.2
-	github.com/SundaeSwap-finance/ogmigo/v6 v6.2.2
+	github.com/SundaeSwap-finance/ogmigo/v7 v7.0.2
 	github.com/blinklabs-io/bursa v0.21.1
 	github.com/blinklabs-io/gouroboros v0.225.4
 	github.com/blinklabs-io/ouroboros-mock v0.22.1
@@ -40,3 +40,6 @@ require (
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 )
+
+// Temporary: adds ResolveHashes. Remove once a kugo release includes it.
+replace github.com/SundaeSwap-finance/kugo => github.com/Lavode/kugo v0.0.0-20261221212741-2529d5422e68

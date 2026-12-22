@@ -12,9 +12,9 @@ import (
 
 	"github.com/Salvionied/apollo/v2/internal/ogmiosutil"
 	"github.com/SundaeSwap-finance/kugo"
-	ogmigo "github.com/SundaeSwap-finance/ogmigo/v6"
-	"github.com/SundaeSwap-finance/ogmigo/v6/ouroboros/chainsync"
-	"github.com/SundaeSwap-finance/ogmigo/v6/ouroboros/shared"
+	ogmigo "github.com/SundaeSwap-finance/ogmigo/v7"
+	"github.com/SundaeSwap-finance/ogmigo/v7/ouroboros/chainsync"
+	"github.com/SundaeSwap-finance/ogmigo/v7/ouroboros/shared"
 	"github.com/blinklabs-io/gouroboros/ledger/common"
 )
 
@@ -332,22 +332,67 @@ func newKugoClient(
 	return &kugoClient{client: kugo.New(options...)}, nil
 }
 
+// resolvedDatums looks up datums, first from those already returned by Kupo as
+// inline responses, and as a fallback by quering Kupo one-by-one.
+//
+// It is scoped to one query, and not safe for concurrent use.
+type resolvedDatums struct {
+	known    map[string]string
+	fallback datumFetcher
+}
+
+func newResolvedDatums(
+	matches []kugo.Match,
+	fallback datumFetcher,
+) *resolvedDatums {
+	known := make(map[string]string)
+	for _, match := range matches {
+		if match.DatumHash != "" && match.Datum != nil {
+			// I.e. the UTxO has a datum, and Kupo was able to resolve it.
+			known[match.DatumHash] = *match.Datum
+		}
+	}
+	return &resolvedDatums{known: known, fallback: fallback}
+}
+
+func (r *resolvedDatums) Datum(
+	ctx context.Context,
+	datumHash string,
+) (string, error) {
+	if datum, ok := r.known[datumHash]; ok {
+		return datum, nil
+	}
+
+	datum, err := r.fallback.Datum(ctx, datumHash)
+	if err != nil {
+		return "", err
+	}
+
+	r.known[datumHash] = datum
+	return datum, nil
+}
+
 func (c *kugoClient) UtxosAtAddress(
 	ctx context.Context,
 	address common.Address,
 ) ([]common.Utxo, error) {
 	matches, err := c.client.Matches(
-		ctx, kugo.OnlyUnspent(), kugo.Address(address.String()),
+		ctx,
+		kugo.OnlyUnspent(),
+		kugo.ResolveHashes(),
+		kugo.Address(address.String()),
 	)
 	if err != nil {
 		return nil, err
 	}
 
+	// From Kupo 2.10.0 onwards, datums known to Kupo will already be included in
+	// the `.Matches` result. Those which are missing will be resolved one-by-one
+	// by `matchToUtxo`, as before.
+	knownDatums := newResolvedDatums(matches, c.client)
 	var utxos []common.Utxo
 	for _, match := range matches {
-		// The client doubles as the datum fetcher: kupo reports only the
-		// datum hash in a match, so inline datums are resolved separately.
-		utxo, err := matchToUtxo(ctx, match, address, c.client)
+		utxo, err := matchToUtxo(ctx, match, address, knownDatums)
 		if err != nil {
 			return nil, fmt.Errorf("failed to parse UTxO match: %w", err)
 		}

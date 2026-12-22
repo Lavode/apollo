@@ -16,8 +16,8 @@ import (
 	"time"
 
 	"github.com/SundaeSwap-finance/kugo"
-	ogmigo "github.com/SundaeSwap-finance/ogmigo/v6"
-	"github.com/SundaeSwap-finance/ogmigo/v6/ouroboros/shared"
+	ogmigo "github.com/SundaeSwap-finance/ogmigo/v7"
+	"github.com/SundaeSwap-finance/ogmigo/v7/ouroboros/shared"
 	"github.com/blinklabs-io/gouroboros/cbor"
 	"github.com/blinklabs-io/gouroboros/ledger/babbage"
 	"github.com/blinklabs-io/gouroboros/ledger/common"
@@ -828,12 +828,13 @@ func parseOgmiosStartTime(value string) (int64, error) {
 }
 
 // datumFetcher resolves a datum's CBOR (hex-encoded) by its hash. It is
-// implemented by *kugo.Client via the Kupo /v1/datums/{hash} endpoint.
+// implemented by *kugo.Client via the Kupo /v1/datums/{hash} endpoint, and by
+// *resolvedDatums, which first consults the datums sent with the matches.
 type datumFetcher interface {
 	Datum(ctx context.Context, datumHash string) (string, error)
 }
 
-// Kugo v1.3.1 does not export a Plutus V4 language constant yet. Retain the
+// Kugo does not export a Plutus V4 language constant yet. Retain the
 // wire value here so this conversion supports it as soon as Kugo can decode
 // a "plutus:v4" response.
 const kupoScriptLanguagePlutusV4 kugo.ScriptLanguage = 4
@@ -863,9 +864,9 @@ func matchToUtxo(ctx context.Context, match kugo.Match, address common.Address, 
 		return common.Utxo{}, fmt.Errorf("unexpected UTxO output type: %T", utxo.Output)
 	}
 
-	// Set datum option from kupo match data. Kupo only returns the datum hash
-	// in matches; its datum_type discriminator says whether the on-chain
-	// output carried an inline datum or just the hash.
+	// Set datum option from kupo match data. The datum_type discriminator says
+	// whether the on-chain output carried an inline datum or just the hash;
+	// Kupo may resolve the datum in either case.
 	if match.DatumHash != "" {
 		switch match.DatumType {
 		case "inline":
@@ -887,11 +888,11 @@ func matchToUtxo(ctx context.Context, match kugo.Match, address common.Address, 
 
 	// Set script reference from kupo match data, verifying the script bytes
 	// against the script hash claimed by kupo.
-	if match.Script.Script != "" {
+	if match.Script != nil {
 		if match.ScriptHash == "" {
 			return common.Utxo{}, errors.New("kupo script is missing its hash")
 		}
-		ref, err := kupoScriptToScriptRef(match.Script, match.ScriptHash)
+		ref, err := kupoScriptToScriptRef(*match.Script, match.ScriptHash)
 		if err != nil {
 			return common.Utxo{}, fmt.Errorf("failed to parse script ref: %w", err)
 		}

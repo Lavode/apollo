@@ -41,7 +41,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   dialing one per query. `Config.OgmiosMaxIdleConns` (default 4, negative to
   disable) and `Config.OgmiosIdleTimeout` (default 30 seconds) tune it, and
   `OgmiosChainContext.CloseIdleConnections` closes idle connections. This
-  requires ogmigo v6.2.2.
+  requires ogmigo v7.0.2.
 - `backend/localeval`: in-process Plutus script evaluation. `Evaluate` runs
   with no chain access, given the transaction, its resolved UTxOs, protocol
   parameters and a `SlotConfig`. `NewLocalEvalChainContext` wraps any
@@ -142,6 +142,14 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `backend/ogmios` address UTxO queries ask Kupo to resolve datums and
+  reference scripts in the match list (`?resolve_hashes`). Against Kupo `v2.10.0`
+  or later, a query is one request instead of one plus one `/datums/{hash}`
+  request per output with an inline datum. For older versions of Kupo the
+  behaviour is as before. Resolved datums and scripts are checked against their
+  hash. Returned outputs now carry their reference script.
+- ogmigo v6.2.2 to v7.0.2
+- kugo v1.3.2 to FIXME
 - `github.com/utxorpc/go-sdk` is upgraded to v0.2.0, which adds the
   `ReadGenesis` client the UTxO RPC backend now uses.
 - **Breaking:** `blockfrost.NewBlockFrostChainContext` uses the base URL as
